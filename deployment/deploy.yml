@@ -1,0 +1,265 @@
+name: Deploy CIAM Demo
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  AWS_REGION: us-east-1
+  NODE_VERSION: '22.x'
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Run tests
+        working-directory: ./backend
+        run: npm test
+
+      - name: Run linter
+        working-directory: ./backend
+        run: npm run lint
+
+  deploy-backend:
+    name: Deploy Backend
+    needs: test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install Serverless Framework
+        run: npm install -g serverless@3
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Deploy to dev
+        if: github.ref == 'refs/heads/develop'
+        working-directory: ./backend
+        run: serverless deploy --stage dev --verbose
+
+      - name: Deploy to prod
+        if: github.ref == 'refs/heads/main'
+        working-directory: ./backend
+        run: serverless deploy --stage prod --verbose
+
+      - name: Get API outputs
+        id: outputs
+        run: |
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            STAGE=prod
+          else
+            STAGE=dev
+          fi
+          API_URL=$(aws cloudformation describe-stacks \
+            --stack-name ciam-demo-backend-$STAGE \
+            --query 'Stacks[0].Outputs[?OutputKey==`ServiceEndpoint`].OutputValue' \
+            --output text)
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '✅ Backend deployed successfully!\n\nAPI Endpoint: ${{ steps.outputs.outputs.api_url }}'
+            })
+
+  deploy-frontend:
+    name: Deploy Frontend
+    needs: deploy-backend
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get backend outputs and secrets
+        id: backend_outputs
+        run: |
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            STAGE=prod
+          else
+            STAGE=dev
+          fi
+
+          # Get CloudFormation outputs
+          USER_POOL_ID=$(aws cloudformation describe-stacks \
+            --stack-name ciam-demo-backend-$STAGE \
+            --query 'Stacks[0].Outputs[?OutputKey==`UserPoolId`].OutputValue' \
+            --output text)
+
+          CLIENT_ID=$(aws cloudformation describe-stacks \
+            --stack-name ciam-demo-backend-$STAGE \
+            --query 'Stacks[0].Outputs[?OutputKey==`UserPoolClientId`].OutputValue' \
+            --output text)
+
+          API_URL=$(aws cloudformation describe-stacks \
+            --stack-name ciam-demo-backend-$STAGE \
+            --query 'Stacks[0].Outputs[?OutputKey==`ApiEndpoint`].OutputValue' \
+            --output text)
+
+          BUCKET_NAME=$(aws cloudformation describe-stacks \
+            --stack-name ciam-demo-backend-$STAGE \
+            --query 'Stacks[0].Outputs[?OutputKey==`FrontendBucket`].OutputValue' \
+            --output text)
+
+          # Get CloudFront distribution ID from Secrets Manager
+          CLOUDFRONT_DISTRIBUTION_ID=$(aws secretsmanager get-secret-value \
+            --secret-id ciam-demo/$STAGE \
+            --query SecretString \
+            --output text | jq -r '.CLOUDFRONT_DISTRIBUTION_ID // empty')
+
+          echo "user_pool_id=$USER_POOL_ID" >> $GITHUB_OUTPUT
+          echo "client_id=$CLIENT_ID" >> $GITHUB_OUTPUT
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+          echo "bucket_name=$BUCKET_NAME" >> $GITHUB_OUTPUT
+          echo "cloudfront_distribution_id=$CLOUDFRONT_DISTRIBUTION_ID" >> $GITHUB_OUTPUT
+
+      - name: Create config file
+        working-directory: ./frontend
+        run: |
+          cat > src/config.js << EOF
+          window.CONFIG = {
+            region: '${{ env.AWS_REGION }}',
+            userPoolId: '${{ steps.backend_outputs.outputs.user_pool_id }}',
+            userPoolClientId: '${{ steps.backend_outputs.outputs.client_id }}',
+            apiEndpoint: '${{ steps.backend_outputs.outputs.api_url }}',
+            domain: 'manideepkalusani.com'
+          };
+          EOF
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: ./frontend
+        run: npm run build
+
+      - name: Sync to S3
+        working-directory: ./frontend
+        run: |
+          aws s3 sync dist/ s3://${{ steps.backend_outputs.outputs.bucket_name }}/ \
+            --delete \
+            --cache-control "max-age=3600"
+
+      - name: Invalidate CloudFront cache
+        if: steps.backend_outputs.outputs.cloudfront_distribution_id != ''
+        run: |
+          echo "🔄 Invalidating CloudFront distribution: ${{ steps.backend_outputs.outputs.cloudfront_distribution_id }}"
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ steps.backend_outputs.outputs.cloudfront_distribution_id }} \
+            --paths "/*" \
+            --no-cli-pager
+          echo "✅ CloudFront cache invalidated successfully!"
+
+      - name: Get deployment URLs
+        id: urls
+        run: |
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            STAGE=prod
+          else
+            STAGE=dev
+          fi
+
+          # S3 website URL
+          S3_URL="http://${{ steps.backend_outputs.outputs.bucket_name }}.s3-website-${{ env.AWS_REGION }}.amazonaws.com"
+          echo "s3_url=$S3_URL" >> $GITHUB_OUTPUT
+
+          # CloudFront URL if configured
+          if [ ! -z "${{ steps.backend_outputs.outputs.cloudfront_distribution_id }}" ]; then
+            CF_DOMAIN=$(aws cloudfront get-distribution \
+              --id ${{ steps.backend_outputs.outputs.cloudfront_distribution_id }} \
+              --query 'Distribution.DomainName' \
+              --output text 2>/dev/null || echo "")
+
+            if [ ! -z "$CF_DOMAIN" ]; then
+              # Check for custom domain
+              CUSTOM_DOMAIN=$(aws cloudfront get-distribution \
+                --id ${{ steps.backend_outputs.outputs.cloudfront_distribution_id }} \
+                --query 'Distribution.DistributionConfig.Aliases.Items[0]' \
+                --output text 2>/dev/null || echo "None")
+
+              if [ "$CUSTOM_DOMAIN" != "None" ] && [ ! -z "$CUSTOM_DOMAIN" ]; then
+                echo "app_url=https://$CUSTOM_DOMAIN" >> $GITHUB_OUTPUT
+              else
+                echo "app_url=https://$CF_DOMAIN" >> $GITHUB_OUTPUT
+              fi
+            else
+              echo "app_url=$S3_URL" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "app_url=$S3_URL" >> $GITHUB_OUTPUT
+          fi
+
+  notify:
+    name: Notify Deployment
+    needs: [deploy-backend, deploy-frontend]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deployment Status
+        run: |
+          if [ "${{ needs.deploy-backend.result }}" == "success" ] && [ "${{ needs.deploy-frontend.result }}" == "success" ]; then
+            echo "✅ Deployment successful!"
+            echo "Branch: ${{ github.ref_name }}"
+            echo "Commit: ${{ github.sha }}"
+          else
+            echo "❌ Deployment failed!"
+            exit 1
+          fi

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CIAM Demo - Customer Identity & Access Management</title>
+    <link rel="stylesheet" href="src/styles.css">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="logo" onclick="showPage('landingPage')" style="cursor: pointer;">
+                <span class="logo-icon">🔐</span>
+                <span class="logo-text">CIAM Demo</span>
+            </div>
+            <nav class="nav" id="mainNav">
+                <button class="btn btn-secondary" id="loginBtn">Sign In</button>
+                <button class="btn btn-primary" id="signupBtn">Sign Up</button>
+                <div class="user-menu" id="userMenu" style="display: none;">
+                    <span id="userName"></span>
+                    <button class="btn btn-secondary" id="logoutBtn">Sign Out</button>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+        <!-- Landing Page -->
+        <div id="landingPage" class="page active">
+            <section class="hero">
+                <div class="container">
+                    <h1 class="hero-title">Enterprise-Grade CIAM Platform</h1>
+                    <p class="hero-subtitle">
+                        Showcase of advanced Customer Identity and Access Management features
+                    </p>
+                </div>
+            </section>
+
+            <section class="features">
+                <div class="container">
+                    <h2 class="section-title">Key Features</h2>
+                    <div class="feature-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon">🔑</div>
+                            <h3>Passwordless Auth</h3>
+                            <p>FIDO2/WebAuthn passkeys for secure, biometric authentication</p>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon">🛡️</div>
+                            <h3>Multi-Factor Auth</h3>
+                            <p>SMS and TOTP authenticator support for enhanced security</p>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon">⚡</div>
+                            <h3>Lambda Triggers</h3>
+                            <p>Custom authentication flows with Cognito triggers</p>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon">📊</div>
+                            <h3>Audit Logging</h3>
+                            <p>Comprehensive CloudWatch logs for compliance</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Sign Up Page -->
+        <div id="signupPage" class="page">
+            <div class="auth-container">
+                <div class="auth-card">
+                    <button class="btn-back" onclick="showPage('landingPage'); return false;" aria-label="Back to home">← Back</button>
+                    <h2>Create Account</h2>
+                    <p class="auth-subtitle">Join CIAM Demo Platform</p>
+                    
+                    <form id="signupForm" novalidate>
+                        <div class="form-group">
+                            <label for="signupFirstName">First Name</label>
+                            <input
+                                type="text"
+                                id="signupFirstName"
+                                required
+                                minlength="2"
+                                maxlength="50"
+                                pattern="[A-Za-z\s\-']+"
+                                title="First name should contain only letters, spaces, hyphens, or apostrophes">
+                            <small class="error-message"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupLastName">Last Name</label>
+                            <input
+                                type="text"
+                                id="signupLastName"
+                                required
+                                minlength="2"
+                                maxlength="50"
+                                pattern="[A-Za-z\s\-']+"
+                                title="Last name should contain only letters, spaces, hyphens, or apostrophes">
+                            <small class="error-message"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupEmail">Email</label>
+                            <input
+                                type="email"
+                                id="signupEmail"
+                                required
+                                pattern="[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$"
+                                title="Please enter a valid email address">
+                            <small class="error-message"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupPhone">Phone</label>
+                            <input
+                                type="tel"
+                                id="signupPhone"
+                                required
+                                placeholder="2345678900"
+                                pattern="[0-9]{10}"
+                                minlength="10"
+                                maxlength="10"
+                                title="Please enter a 10-digit US phone number">
+                            <small>US phone number (+1 will be added automatically)</small>
+                            <small class="error-message"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupPassword">Password</label>
+                            <input
+                                type="password"
+                                id="signupPassword"
+                                required
+                                minlength="12"
+                                pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{12,}$"
+                                title="Password must be at least 12 characters with uppercase, lowercase, number, and symbol">
+                            <small>Min 12 characters, uppercase, lowercase, number, symbol</small>
+                            <small class="error-message"></small>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block">
+                            Sign Up
+                        </button>
+                    </form>
+                    
+                    <p class="auth-link">
+                        Already have an account?
+                        <a href="#" onclick="showPage('loginPage'); return false;">Sign In</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Page -->
+        <div id="loginPage" class="page">
+            <div class="auth-container">
+                <div class="auth-card">
+                    <button class="btn-back" onclick="showPage('landingPage'); return false;" aria-label="Back to home">← Back</button>
+                    <h2>Welcome Back</h2>
+                    <p class="auth-subtitle">Sign in to your account</p>
+                    
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label for="loginEmail">Email</label>
+                            <input type="email" id="loginEmail" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="loginPassword">Password</label>
+                            <input type="password" id="loginPassword" required>
+                            <a href="#" class="forgot-password-link" onclick="showForgotPasswordModal(); return false;">
+                                Forgot password?
+                            </a>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block">
+                            Sign In
+                        </button>
+                        
+                        <button type="button" class="btn btn-secondary btn-block" id="fidoLoginBtn">
+                            🔑 Sign In with Passkey
+                        </button>
+                    </form>
+                    
+                    <p class="auth-link">
+                        Don't have an account?
+                        <a href="#" onclick="showPage('signupPage'); return false;">Sign Up</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Verification Page -->
+        <div id="verificationPage" class="page">
+            <div class="auth-container">
+                <div class="auth-card">
+                    <button class="btn-back" onclick="showPage('signupPage'); return false;" aria-label="Back to signup">← Back</button>
+                    <h2>Verify Email</h2>
+                    <p class="auth-subtitle">Enter the code sent to your email</p>
+                    
+                    <form id="verificationForm">
+                        <div class="form-group">
+                            <label for="verificationCode">Verification Code</label>
+                            <input type="text" id="verificationCode" required maxlength="6" pattern="[0-9]{6}">
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary btn-block">
+                            Verify
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboardPage" class="page">
+            <div class="container">
+                <div class="dashboard">
+                    <h1>Welcome, <span id="dashboardName"></span>! 👋</h1>
+                    
+                    <div class="dashboard-grid">
+                        <!-- Profile Card -->
+                        <div class="dashboard-card">
+                            <h3>👤 Profile</h3>
+                            <div class="profile-info">
+                                <p><strong>Email:</strong> <span id="profileEmail"></span></p>
+                                <p><strong>Phone:</strong> <span id="profilePhone"></span></p>
+                                <p><strong>Email Verified:</strong> <span id="profileEmailVerified"></span></p>
+                                <p><strong>MFA Status:</strong> <span id="profileMfaStatus">Not Enabled</span></p>
+                                <p><strong>Passkeys:</strong> <span id="profilePasskeys">0</span></p>
+                            </div>
+                        </div>
+
+                        <!-- Security Card -->
+                        <div class="dashboard-card">
+                            <h3>🛡️ Security Settings</h3>
+                            <div class="security-actions">
+                                <button class="btn btn-primary" id="mfaToggleBtn" onclick="showMfaSetup()">
+                                    Enable MFA
+                                </button>
+                                <button class="btn btn-primary" id="passkeyToggleBtn" onclick="showFidoSetup()">
+                                    Add Passkey
+                                </button>
+                                <button class="btn btn-secondary" onclick="changePassword()">
+                                    Change Password
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Activity Card -->
+                        <div class="dashboard-card">
+                            <h3>📊 Recent Activity</h3>
+                            <div class="activity-log" id="activityLog">
+                                <p class="activity-item">✅ Logged in successfully</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 CIAM Demo - Manideep Kalusani | Enterprise Identity Management</p>
+            <p>Built with AWS Cognito, Lambda, API Gateway, and Serverless Framework</p>
+        </div>
+    </footer>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-spinner"></div>
+        <p>Processing...</p>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" class="notification" style="display: none;"></div>
+
+    <!-- Change Password Modal -->
+    <div id="changePasswordModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔒 Change Password</h2>
+                <button class="modal-close" onclick="closeChangePasswordModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Create a strong password to keep your account secure.</p>
+                <form id="changePasswordForm" onsubmit="submitPasswordChange(event)">
+                    <div class="form-group">
+                        <label for="currentPassword">Current Password</label>
+                        <input
+                            type="password"
+                            id="currentPassword"
+                            placeholder="Enter your current password"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="newPassword">New Password</label>
+                        <input
+                            type="password"
+                            id="newPassword"
+                            placeholder="Min 12 chars with uppercase, lowercase, number & symbol"
+                            required
+                            oninput="validatePasswordStrength()"
+                        >
+                        <div class="password-requirements">
+                            <small id="req-length" class="requirement">✗ At least 12 characters</small>
+                            <small id="req-uppercase" class="requirement">✗ One uppercase letter</small>
+                            <small id="req-lowercase" class="requirement">✗ One lowercase letter</small>
+                            <small id="req-number" class="requirement">✗ One number</small>
+                            <small id="req-symbol" class="requirement">✗ One special character</small>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="confirmPassword">Confirm New Password</label>
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            placeholder="Re-enter your new password"
+                            required
+                            oninput="validatePasswordMatch()"
+                        >
+                        <small id="password-match" class="requirement" style="display: none;"></small>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeChangePasswordModal()">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="changePasswordBtn">
+                            Change Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MFA Setup Modal -->
+    <div id="mfaSetupModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔐 Enable Multi-Factor Authentication</h2>
+                <button class="modal-close" onclick="closeMfaSetupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.) and enter the verification code.</p>
+
+                <div class="mfa-qr-section">
+                    <div class="qr-code-container">
+                        <div id="mfaQrCode"></div>
+                    </div>
+
+                    <div class="mfa-manual-section">
+                        <p class="mfa-manual-label">Or enter this code manually:</p>
+                        <div class="mfa-secret-code" id="mfaSecretCode"></div>
+                        <button class="btn btn-secondary btn-sm" onclick="copySecretCode()">
+                            📋 Copy Code
+                        </button>
+                    </div>
+                </div>
+
+                <form id="mfaVerifyForm" onsubmit="submitMfaVerification(event)">
+                    <div class="form-group">
+                        <label for="mfaVerificationCode">Enter 6-Digit Verification Code</label>
+                        <input
+                            type="text"
+                            id="mfaVerificationCode"
+                            placeholder="000000"
+                            maxlength="6"
+                            pattern="[0-9]{6}"
+                            required
+                            class="mfa-code-input"
+                        >
+                        <small class="form-helper">Enter the code from your authenticator app</small>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeMfaSetupModal()">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="mfaVerifyBtn">
+                            Verify & Enable MFA
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔑 Reset Password</h2>
+                <button class="modal-close" onclick="closeForgotPasswordModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="forgotPasswordStep1" class="forgot-password-step">
+                    <p class="modal-description">Enter your email address and we'll send you a verification code to reset your password.</p>
+                    <form id="forgotPasswordEmailForm" onsubmit="submitForgotPasswordEmail(event)">
+                        <div class="form-group">
+                            <label for="forgotPasswordEmail">Email Address</label>
+                            <input
+                                type="email"
+                                id="forgotPasswordEmail"
+                                placeholder="your@email.com"
+                                required
+                            >
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary" onclick="closeForgotPasswordModal()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Send Verification Code
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="forgotPasswordStep2" class="forgot-password-step" style="display: none;">
+                    <p class="modal-description">Enter the verification code sent to your email and your new password.</p>
+                    <form id="forgotPasswordResetForm" onsubmit="submitPasswordReset(event)">
+                        <div class="form-group">
+                            <label for="verificationCode">Verification Code</label>
+                            <input
+                                type="text"
+                                id="verificationCode"
+                                placeholder="Enter 6-digit code"
+                                maxlength="6"
+                                pattern="[0-9]{6}"
+                                required
+                            >
+                            <small class="form-helper">Check your email for the verification code</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="newPasswordReset">New Password</label>
+                            <input
+                                type="password"
+                                id="newPasswordReset"
+                                placeholder="Min 12 chars with uppercase, lowercase, number & symbol"
+                                required
+                                oninput="validateResetPasswordStrength()"
+                            >
+                            <div class="password-requirements">
+                                <small id="reset-req-length" class="requirement">✗ At least 12 characters</small>
+                                <small id="reset-req-uppercase" class="requirement">✗ One uppercase letter</small>
+                                <small id="reset-req-lowercase" class="requirement">✗ One lowercase letter</small>
+                                <small id="reset-req-number" class="requirement">✗ One number</small>
+                                <small id="reset-req-symbol" class="requirement">✗ One special character</small>
+                            </div>
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary" onclick="closeForgotPasswordModal()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Reset Password
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MFA Login Modal -->
+    <div id="mfaLoginModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>🔐 Two-Factor Authentication</h2>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Enter the 6-digit code from your authenticator app to continue.</p>
+                <form id="mfaLoginForm" onsubmit="submitMfaLogin(event)">
+                    <div class="form-group">
+                        <label for="mfaLoginCode">Authentication Code</label>
+                        <input
+                            type="text"
+                            id="mfaLoginCode"
+                            placeholder="000000"
+                            maxlength="6"
+                            pattern="[0-9]{6}"
+                            required
+                            class="mfa-code-input"
+                            autofocus
+                        >
+                        <small class="form-helper">Open your authenticator app to get the code</small>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="cancelMfaLogin()">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            Verify & Sign In
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disable MFA Confirmation Modal -->
+    <div id="disableMfaModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>⚠️ Disable MFA</h2>
+                <button class="modal-close" onclick="closeDisableMfaModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Are you sure you want to disable multi-factor authentication? This will make your account less secure.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeDisableMfaModal()">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="confirmDisableMfa()">
+                        Yes, Disable MFA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Passkey Email Modal -->
+    <div id="passkeyEmailModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>🔑 Sign In with Passkey</h2>
+                <button class="modal-close" onclick="closePasskeyEmailModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Enter your email address to sign in with your passkey.</p>
+                <form id="passkeyEmailForm" onsubmit="submitPasskeyEmail(event)">
+                    <div class="form-group">
+                        <label for="passkeyEmail">Email Address</label>
+                        <input
+                            type="email"
+                            id="passkeyEmail"
+                            placeholder="your@email.com"
+                            required
+                            autofocus
+                        >
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closePasskeyEmailModal()">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            Continue with Passkey
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Passkey Confirmation Modal -->
+    <div id="deletePasskeyModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>🔑 Remove Passkey</h2>
+                <button class="modal-close" onclick="closeDeletePasskeyModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Are you sure you want to remove your passkey? You will need to use your password to sign in, or add a new passkey later.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeDeletePasskeyModal()">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="confirmDeletePasskey()">
+                        Yes, Remove Passkey
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.7/dist/amazon-cognito-identity.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="src/config.js"></script>
+    <script src="src/auth.js"></script>
+    <script src="src/fido.js"></script>
+    <script src="src/mfa.js"></script>
+    <script src="src/app.js"></script>
+</body>
+</html>

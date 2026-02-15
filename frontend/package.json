@@ -1,0 +1,14 @@
+{
+  "name": "ciam-demo-frontend",
+  "version": "1.0.0",
+  "description": "CIAM Demo Frontend Application",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "serve": "npx serve -s . -l 3000",
+    "deploy": "aws s3 sync . s3://ciam-app --exclude 'node_modules/*' --exclude 'package*.json' --exclude 'server.js' --exclude '.DS_Store'",
+    "deploy:prod": "npm run deploy && aws cloudfront create-invalidation --distribution-id E3IO9893NTMZO2 --paths '/*'"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

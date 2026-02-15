@@ -1,0 +1,248 @@
+service: ciam-demo-backend
+
+frameworkVersion: '3'
+
+# Load environment variables from .env file
+useDotenv: true
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  stage: ${opt:stage, 'dev'}
+  region: ${opt:region, 'us-east-1'}
+  memorySize: 256
+  timeout: 30
+  logRetentionInDays: 30
+  
+  # Environment variables
+  # Sensitive config (Cognito, SES, S3, FIDO, etc.) is fetched at runtime from Secrets Manager
+  environment:
+    STAGE: ${self:provider.stage}
+    REGION: ${self:provider.region}
+    SECRETS_ARN: ${env:SECRETS_ARN}
+    LOG_LEVEL: ${env:LOG_LEVEL, 'info'}
+  
+  # Use manually created IAM role
+  iam:
+    role: ${env:LAMBDA_EXECUTION_ROLE_ARN}
+
+  # API Gateway configuration
+  apiGateway:
+    shouldStartNameWithService: true
+    metrics: true
+
+  # CloudWatch Logs - Disabled to avoid IAM role issues
+  # logs:
+  #   restApi: true
+
+  # Tags
+  tags:
+    Project: CIAM-Demo
+    Environment: ${self:provider.stage}
+    ManagedBy: Serverless
+
+# Package configuration
+package:
+  individually: true
+  patterns:
+    - '!node_modules/**'
+    - '!test/**'
+    - '!.git/**'
+
+functions:
+  # ============================================
+  # API ENDPOINTS
+  # ============================================
+
+  # Health check endpoint
+  healthCheck:
+    handler: handlers/health.handler
+    events:
+      - http:
+          path: /health
+          method: get
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+
+  # FIDO/WebAuthn registration
+  registerFido:
+    handler: handlers/fido-register.handler
+    events:
+      - http:
+          path: /auth/fido/register
+          method: post
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+      - http:
+          path: /auth/fido/register
+          method: delete
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+
+  # FIDO authentication
+  authenticateFido:
+    handler: handlers/fido-authenticate.handler
+    events:
+      - http:
+          path: /auth/fido/authenticate
+          method: post
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+
+  # MFA enrollment
+  enrollMFA:
+    handler: handlers/mfa-enroll.handler
+    events:
+      - http:
+          path: /auth/mfa/enroll
+          method: post
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+
+  # MFA verification
+  verifyMFA:
+    handler: handlers/mfa-verify.handler
+    events:
+      - http:
+          path: /auth/mfa/verify
+          method: post
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+
+  # MFA disable
+  disableMFA:
+    handler: handlers/mfa-disable.handler
+    events:
+      - http:
+          path: /auth/mfa/disable
+          method: post
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+
+  # User profile
+  userProfile:
+    handler: handlers/user-profile.handler
+    events:
+      - http:
+          path: /auth/user/profile
+          method: get
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+            allowCredentials: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+
+  # ============================================
+  # COGNITO LAMBDA TRIGGERS
+  # ============================================
+
+  # Pre-signup trigger
+  preSignup:
+    handler: cognito-triggers/pre-signup.handler
+    description: Validates user data before signup
+
+  # Post-confirmation trigger
+  postConfirmation:
+    handler: cognito-triggers/post-confirmation.handler
+    description: Sends welcome email after user confirms
+
+  # Pre-authentication trigger
+  preAuthentication:
+    handler: cognito-triggers/pre-authentication.handler
+    description: Logs authentication attempts and performs risk assessment
+
+  # Post-authentication trigger
+  postAuthentication:
+    handler: cognito-triggers/post-authentication.handler
+    description: Logs successful authentication and updates last login
+
+  # Custom message trigger
+  customMessage:
+    handler: cognito-triggers/custom-message.handler
+    description: Customizes verification and notification emails
+
+  # Define Auth Challenge (for passwordless)
+  defineAuthChallenge:
+    handler: cognito-triggers/define-auth-challenge.handler
+    description: Defines custom authentication flow for passwordless auth
+
+  # Create Auth Challenge
+  createAuthChallenge:
+    handler: cognito-triggers/create-auth-challenge.handler
+    description: Creates authentication challenge for passwordless auth
+
+  # Verify Auth Challenge Response
+  verifyAuthChallengeResponse:
+    handler: cognito-triggers/verify-auth-challenge-response.handler
+    description: Verifies the response to authentication challenge
+
+# CloudFormation Resources - Only API Gateway Authorizer
+resources:
+  Resources:
+    # API Gateway Authorizer (needs to reference manually created Cognito)
+    ApiGatewayAuthorizer:
+      Type: AWS::ApiGateway::Authorizer
+      Properties:
+        Name: CognitoAuthorizer-${self:provider.stage}
+        Type: COGNITO_USER_POOLS
+        IdentitySource: method.request.header.Authorization
+        RestApiId:
+          Ref: ApiGatewayRestApi
+        ProviderARNs:
+          - ${env:COGNITO_USER_POOL_ARN}
+
+plugins:
+  - serverless-offline
